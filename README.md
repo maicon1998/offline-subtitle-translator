@@ -58,6 +58,18 @@ python main.py translate -i movie.ass -s fr -t en -o movie.srt
 
 ---
 
+## Running the tests
+
+```python
+# Specific file
+pytest tests/test_supported_languages.py -v
+
+# All files
+pytest tests/
+```
+
+---
+
 ## Requirements
 
 The main dependencies are listed in requirements.txt:
