@@ -31,6 +31,7 @@ def validate_file(path: str) -> Path:
         print(
             f"⚠ Warning: '{file_path.suffix}' may not be a supported subtitle format."
         )
+        sys.exit(1)
 
     return file_path
 
@@ -70,6 +71,7 @@ def main() -> int:
         # command: codes
         case "codes":
             print(language_codes_table())
+            return 0
         # command: translate
         case "translate":
             # validate input file
@@ -96,3 +98,4 @@ def main() -> int:
             return 0
         case _:
             print(parser.print_help())
+            return 0
