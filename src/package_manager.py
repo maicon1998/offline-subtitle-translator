@@ -51,10 +51,7 @@ def package_manager(from_code: str, to_code: str) -> bool:
 
     # Find the package we need
     package_to_install = next(
-        filter(
-            lambda x: x.from_code == from_code and x.to_code == to_code,
-            available_packages,
-        )
+            (pkg for pkg in available_packages if pkg.from_code == from_code and pkg.to_code == to_code), None
     )
 
     if not package_to_install:
