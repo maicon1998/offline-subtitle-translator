@@ -66,3 +66,5 @@ The main dependencies are listed in requirements.txt:
 - pysubs2==1.8.0
 - prettytable==3.17.0
 - tqdm==4.67.3
+- pytest==9.0.2
+- pytest-mock==3.15.1
