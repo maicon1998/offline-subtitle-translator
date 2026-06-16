@@ -24,20 +24,21 @@ def validate_file(path: str) -> Path:
         subtitle_extensions.add(extension)
 
     if not file_path.exists():
-        print(f"✗ Error: File '{path}' not found.")
+        print(f" ✗ Error: File '{path}' not found.")
         sys.exit(1)
 
     if file_path.suffix.lower() not in subtitle_extensions:
-        print(
-            f"⚠ Warning: '{file_path.suffix}' may not be a supported subtitle format."
-        )
+        print(f" ⚠ '{file_path.suffix}' may not be a supported subtitle format.")
         sys.exit(1)
 
     return file_path
 
 
 def main() -> int:
-    """Entry point for the CLI. Returns exit code."""
+    """
+    Entry point for the CLI.
+    Returns exit code.
+    """
 
     parser = argparse.ArgumentParser(
         description="Offline subtitle translator using Argos Translate."
@@ -78,12 +79,12 @@ def main() -> int:
             input_path = validate_file(args.input)
             # validate language codes
             if args.source not in language_codes:
-                print(f"✗ Error: Unsupported source code '{args.source}'")
-                print("   Run 'python main.py codes' to see all supported codes.")
+                print(f" ✗ Error: Unsupported source code '{args.source}'")
+                print("    Run 'python main.py codes' to see all supported codes.")
                 return 1
             if args.target not in language_codes:
-                print(f"✗ Error: Unsupported target code '{args.target}'")
-                print("   Run 'python main.py codes' to see all supported codes.")
+                print(f" ✗ Error: Unsupported target code '{args.target}'")
+                print("    Run 'python main.py codes' to see all supported codes.")
                 return 1
             # perform translation
             try:
@@ -91,10 +92,10 @@ def main() -> int:
                 manager.translate(args.source, args.target)
                 manager.save(args.output)
             except Exception as e:
-                print(f"✗ Translation failed: {e}")
+                print(f" ✗ Translation failed: {e}")
                 return 1
 
-            print("✓ Translation completed successfully.")
+            print(" 🗸 Translation completed successfully.")
             return 0
         case _:
             print(parser.print_help())
