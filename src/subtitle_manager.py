@@ -34,13 +34,13 @@ class SubtitleManager:
         try:
             self.subs = pysubs2.load(self.filename)
         except FileNotFoundError:
-            print(f"✗ File not found: {self.filename}")
+            print(f" ✗ File not found: {self.filename}")
             raise
         except pysubs2.exceptions.UnknownFormatIdentifierError:
-            print(f"✗ Unsupported subtitle format: {self.filename}")
+            print(f" ✗ Unsupported subtitle format: {self.filename}")
             raise
         except Exception as e:
-            print(f"✗ Failed to load subtitle file: {e}")
+            print(f" ✗ Failed to load subtitle file: {e}")
             raise
 
     @staticmethod
@@ -61,14 +61,19 @@ class SubtitleManager:
         Returns:
             Fully formatted translated line with all original tags preserved.
         """
+
+        # Regex to match ASS tags ({...}), SRT HTML tags (<...>), lines breaks (\N) and hard breaks (\h)
+        TAG_PATTERN = re.compile(r"(\{[^}]*\}|<[^>]*>|\\[Nnh])")
+
         original_text = line.text
 
-        # Regex to match ASS/SSA override tags: {\\...} or {...}
-        parts = re.split(r"(\{[^}]+\})", original_text)
+        parts = TAG_PATTERN.split(original_text)
 
         translated_parts = []
         for part in parts:
-            if part.startswith("{") and part.endswith("}"):
+            if not part:
+                continue
+            if TAG_PATTERN.fullmatch(part):
                 # tag block
                 translated_parts.append(part)
             else:
@@ -80,7 +85,7 @@ class SubtitleManager:
                         )
                         translated_parts.append(translated)
                     except Exception as e:
-                        print(f"      ⚠ Translation error for segment '{part}': {e}")
+                        print(f" ⚠ Translation error for segment '{part}': {e}")
                         translated_parts.append(part)  # fallback to original
                 else:
                     translated_parts.append(part)  # keep empty spaces
@@ -100,28 +105,26 @@ class SubtitleManager:
         """
         # validate language codes
         if from_code not in language_codes:
-            print(f"✗ Error: Unsupported source code '{from_code}'")
+            print(f" ✗ Error: Unsupported source code '{from_code}'")
             return self
 
         if to_code not in language_codes:
-            print(f"✗ Error: Unsupported target code '{to_code}'")
+            print(f" ✗ Error: Unsupported target code '{to_code}'")
             return self
 
         # Install the language package if needed.
         if not package_manager(from_code, to_code):
-            print("✗ Translation aborted: required language package not available.")
+            print(" ✗ Translation aborted: required language package not available.")
             return self
 
         total = len(self.subs)
-        print(f"Translating {total} subtitles lines from {from_code} → {to_code}...")
+        print(f" Translating {total} subtitles lines from {from_code} → {to_code}...")
 
         for line in tqdm(self.subs, desc="Progress", unit="line"):
-            if not line.plaintext or not line.plaintext.strip():
-                continue
+            if line.is_text:
+                line.text = self.preserve_inline_tags(line, from_code, to_code)
 
-            line.text = self.preserve_inline_tags(line, from_code, to_code)
-
-        print("✓ Translation finished.")
+        print(" 🗸 Translation finished.")
         return self
 
     def save(self, output_file: str | None = None) -> None:
@@ -133,7 +136,7 @@ class SubtitleManager:
                          as '{original_stem}_translated{original_extension}'.
         """
         if not hasattr(self, "subs") or self.subs is None:
-            print("✗ No subtitle data to save.")
+            print(" ✗ No subtitle data to save.")
             return
 
         if output_file is None:
@@ -142,6 +145,6 @@ class SubtitleManager:
 
         try:
             self.subs.save(output_file)
-            print(f"✓ Saved to: {output_file}")
+            print(f" 🗸 Saved to: {output_file}")
         except Exception as e:
-            print(f"✗ Failed to save file: {e}")
+            print(f" ✗ Failed to save file: {e}")
