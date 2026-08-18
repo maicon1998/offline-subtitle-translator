@@ -1,49 +1,171 @@
-import pysubs2
+from pathlib import Path
+from unittest.mock import MagicMock
 
-from src.subtitle_manager import SubtitleManager
+import pysubs2.exceptions
+import pytest
 
-
-def test_translate_preserves_tags(mocker):
-    # subtitle line with .ass tags
-    sub_line = pysubs2.SSAEvent()
-    sub_line.text = "{\\i1}Hello world!{\\i0}"
-
-    mocker.patch("pysubs2.load", return_value=[sub_line])
-
-    mocker.patch("src.subtitle_manager.package_manager", return_value=True)
-
-    def simulate_translation(text, from_code, to_code):
-        if text == "Hello world!":
-            return "¡Hola mundo!"
-        return text
-
-    mocker.patch(
-        "src.subtitle_manager.argostranslate.translate.translate",
-        side_effect=simulate_translation,
-    )
-
-    manager = SubtitleManager("subtitle.ass")
-    manager.translate("en", "es")
-
-    # check that the line text was updated correctly (tags preserved)
-    assert manager.subs[0].text == "{\\i1}¡Hola mundo!{\\i0}"
+from subtitle.exceptions import SaveError, SubtitleLoadError
+from subtitle.manager import SubtitleManager
+from translation.exceptions import TranslationError
 
 
-def test_translate_skips_empty_lines(mocker):
-    # line with no plain text
-    sub_line = pysubs2.SSAEvent()
-    sub_line.text = "{\\an8}"  # only a tag, no visible text
+class TestSubtitleManager:
+    def setup_method(self):
+        self.mock_translator = MagicMock()
+        self.filename = "test_subtitles.srt"
+        self.manager = SubtitleManager(self.filename, self.mock_translator)
 
-    mocker.patch("pysubs2.load", return_value=[sub_line])
+    def test_is_supported_file_valid_extension(self):
+        temp_file = Path("dummy_subtitles.srt")
+        assert SubtitleManager.is_supported_file(temp_file) is True
 
-    mocker.patch("src.subtitle_manager.package_manager", return_value=True)
+    def test_is_supported_file_invalid_extension(self):
+        temp_file = Path("dummy_subtitles.txt")
+        supported_exts_lower = {
+            ext.lower() for ext in SubtitleManager.SUPPORTED_EXTENSIONS
+        }
+        print(f"Supported extensions by pysubs2: {supported_exts_lower}")
 
-    translate_mock = mocker.patch(
-        "src.subtitle_manager.argostranslate.translate.translate"
-    )
+        temp_file_unsupported = Path("dummy_subtitles.xyz")
+        assert SubtitleManager.is_supported_file(temp_file_unsupported) is False
 
-    manager = SubtitleManager("subtitle.ass")
-    manager.translate("en", "es")
+    def test_load_file_success(self, mocker):
+        mock_pysubs2_load = mocker.patch("pysubs2.load")
+        mock_subs_object = MagicMock()
+        mock_pysubs2_load.return_value = mock_subs_object
 
-    # translate should not be called because there's no plain text
-    translate_mock.assert_not_called()
+        self.manager.load_file()
+
+        mock_pysubs2_load.assert_called_once_with(self.filename)
+        assert self.manager.subs is mock_subs_object
+
+    def test_load_file_file_not_found(self, mocker):
+        mocker.patch("pysubs2.load", side_effect=FileNotFoundError("File not found"))
+
+        with pytest.raises(SubtitleLoadError):
+            self.manager.load_file()
+
+    def test_load_file_unknown_format(self, mocker):
+        mocker.patch(
+            "pysubs2.load",
+            side_effect=pysubs2.exceptions.UnknownFormatIdentifierError(
+                "Format not recognized"
+            ),
+        )
+
+        with pytest.raises(SubtitleLoadError):
+            self.manager.load_file()
+
+    def test_load_file_unexpected_error(self, mocker):
+        mocker.patch("pysubs2.load", side_effect=RuntimeError("Unexpected error"))
+
+        with pytest.raises(SubtitleLoadError):
+            self.manager.load_file()
+
+    def test_translate_success_with_mock_preserve_tags(self, mocker):
+        mock_subs = MagicMock()
+        mock_event1 = MagicMock()
+        mock_event1.is_text = True
+        mock_event1.text = "{\\i1}Hello{/\\i1} World!"
+        mock_event2 = MagicMock()
+        mock_event2.is_text = True
+        mock_event2.text = "How are you?"
+        mock_subs.__iter__.return_value = [mock_event1, mock_event2]
+
+        self.manager.subs = mock_subs
+
+        self.mock_translator.ensure_package_installed.return_value = True
+
+        mock_preserved_text1 = "Bonjour Monde !"
+        mock_preserved_text2 = "Comment allez-vous ?"
+        self.manager.preserve_inline_tags = MagicMock(
+            side_effect=[mock_preserved_text1, mock_preserved_text2]
+        )
+
+        self.manager.translate("en", "fr")
+
+        self.mock_translator.ensure_package_installed.assert_called_once_with(
+            "en", "fr"
+        )
+        assert self.manager.preserve_inline_tags.call_count == 2
+        self.manager.preserve_inline_tags.assert_any_call(mock_event1, "en", "fr")
+        self.manager.preserve_inline_tags.assert_any_call(mock_event2, "en", "fr")
+        assert mock_event1.text == mock_preserved_text1
+        assert mock_event2.text == mock_preserved_text2
+
+    def test_translate_package_not_available(self, mocker):
+        self.mock_translator.ensure_package_installed.return_value = False
+
+        with pytest.raises(TranslationError):
+            self.manager.translate("en", "fr")
+
+        self.mock_translator.ensure_package_installed.assert_called_once_with(
+            "en", "fr"
+        )
+
+    def test_save_success_default_output(self, mocker, tmp_path):
+        mock_subs = MagicMock()
+        self.manager.subs = mock_subs
+
+        mock_save_method = mocker.patch.object(mock_subs, "save")
+
+        expected_output = str(tmp_path / "test_subtitles_translated.srt")
+        mock_path_instance = MagicMock()
+        mock_path_instance.parent = tmp_path
+        mock_path_instance.stem = "test_subtitles"
+        mock_path_instance.suffix = ".srt"
+        mock_path_constructor = mocker.patch(
+            "subtitle.manager.Path", return_value=mock_path_instance
+        )
+
+        self.manager.save()
+
+        mock_save_method.assert_called_once_with(expected_output)
+
+    def test_save_success_custom_output(self, mocker, tmp_path):
+        mock_subs = MagicMock()
+        self.manager.subs = mock_subs
+
+        mock_save_method = mocker.patch.object(mock_subs, "save")
+
+        custom_output = str(tmp_path / "custom_output.srt")
+
+        self.manager.save(custom_output)
+
+        mock_save_method.assert_called_once_with(custom_output)
+
+    def test_save_no_subtitle_data(self):
+        self.manager.subs = None
+
+        with pytest.raises(SaveError):
+            self.manager.save()
+
+    def test_save_unsupported_output_format(self, tmp_path):
+        mock_subs = MagicMock()
+        self.manager.subs = mock_subs
+
+        custom_output = str(tmp_path / "custom_output.xyz")
+
+        with pytest.raises(SaveError):
+            self.manager.save(custom_output)
+
+    def test_preserve_inline_tags(self, mocker):
+        mock_line = MagicMock()
+        input_text = "{\\b1}Bold{/\\b1} and <i>italic</i> text\nwith newline."
+        mock_line.text = input_text
+
+        mock_translate = mocker.patch.object(self.manager.translator, "translate_text")
+        mock_translate.side_effect = lambda text, fc, tc: (
+            f"TEXT_{text}" if text.strip() else text
+        )
+
+        result = self.manager.preserve_inline_tags(mock_line, "en", "fr")
+
+        expected_result = "{\\b1}TEXT_Bold{/\\b1}TEXT_ and <i>TEXT_italic</i>TEXT_ text\nwith newline."
+        assert result == expected_result
+
+        assert mock_translate.call_count == 4
+        mock_translate.assert_any_call("Bold", "en", "fr")
+        mock_translate.assert_any_call(" and ", "en", "fr")
+        mock_translate.assert_any_call("italic", "en", "fr")
+        mock_translate.assert_any_call(" text\nwith newline.", "en", "fr")
