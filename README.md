@@ -1,6 +1,6 @@
 # Offline Subtitle Translator
 
-Translate subtitle files (SRT, ASS, SSA, VTT and more) **offline** using [Argos Translate](https://github.com/argosopentech/argos-translate).
+Translate subtitle files (SRT, ASS, SSA, VTT and more) **offline** using [Argos Translate](https://github.com/argosopentech/argos-translate) and [pysubs2](https://github.com/tkarabela/pysubs2).
 All translations happen on your machine – no data leaves your computer.
 
 ---
@@ -13,6 +13,19 @@ All translations happen on your machine – no data leaves your computer.
 - **Convert between subtitle formats** – load `.ass` and save as `.srt` to strip styling, or keep `.ass` to preserve it.
 - **49 languages** - full list available via `python main.py codes` or [Argos Translate package index](https://www.argosopentech.com/argospm/index/).
 - **Automatic output naming** – if you don’t specify an output file, it creates `{original_name}_translated{ext}`.
+
+---
+
+## Screenshots
+
+**CLI**
+<img width="1359" height="301" alt="cli" src="https://github.com/user-attachments/assets/98a82db5-223a-42a1-86e6-9799afcb2922" />
+
+**.srt subtitle**
+<img width="1359" height="654" alt="srt subtitle" src="https://github.com/user-attachments/assets/ec2b50a8-92a7-4c5c-b55c-b6a384c7e0f0" />
+
+**.ass subtitle**
+<img width="1359" height="656" alt="ass subtitle" src="https://github.com/user-attachments/assets/16e092e4-9f5e-4a38-9961-bb32d6499d76" />
 
 ---
 
@@ -62,7 +75,7 @@ python main.py translate -i movie.ass -s fr -t en -o movie.srt
 
 ```python
 # Specific file
-pytest tests/test_supported_languages.py -v
+pytest tests/test_subtitle_manager.py -v
 
 # All files
 pytest tests/
