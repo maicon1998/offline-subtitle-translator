@@ -31,7 +31,20 @@ All translations happen on your machine – no data leaves your computer.
 
 ## Prerequisites
 
-- **Python 3.8 - 3.13** (Python 3.14 is not yet supported due to [Pydantic V1 incompatibility](https://github.com/argosopentech/argos-translate/issues/501))
+- **Python 3.11 - 3.15**
+
+---
+
+## Requirements
+
+The main dependencies are listed in requirements.txt:
+
+- argostranslate==1.10.0
+- pysubs2==1.9.1
+- prettytable==3.19.0
+- tqdm==4.70.2
+- pytest==9.2.0
+- pytest-mock==3.17.0
 
 ---
 
@@ -80,16 +93,3 @@ pytest tests/test_subtitle_manager.py -v
 # All files
 pytest tests/
 ```
-
----
-
-## Requirements
-
-The main dependencies are listed in requirements.txt:
-
-- argostranslate==1.11.0
-- pysubs2==1.8.0
-- prettytable==3.17.0
-- tqdm==4.67.3
-- pytest==9.0.2
-- pytest-mock==3.15.1
