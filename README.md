@@ -82,6 +82,20 @@ python main.py translate -i movie.ass -s fr -t en -o movie.srt
 - `-t` / `--target`: target language code
 - `-o` / `--output`: output subtitle file
 
+### MicroDVD frame rates
+
+MicroDVD (`.sub`) stores times as frame numbers. When converting from SRT,
+use the frame rate of the video to keep the subtitles in sync.
+
+```bash
+python main.py translate -i movie.srt -s fr -t en -o movie.sub --fps 23.976
+```
+
+The same `--fps` option lets you read a `.sub` file without a frame rate
+declaration. If the file starts with a declaration such as `{1}{1}25`, that
+rate takes precedence. When a rate is required and none is available, the
+command stops before translation and leaves the output file untouched.
+
 ---
 
 ## Running the tests

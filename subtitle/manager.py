@@ -1,4 +1,5 @@
 import logging
+import math
 import re
 from pathlib import Path
 
@@ -25,9 +26,26 @@ class SubtitleManager:
     def is_supported_file(cls, path: Path) -> bool:
         return path.suffix.lower() in cls.SUPPORTED_EXTENSIONS
 
-    def load_file(self) -> None:
+    def load_file(self, fps: float | None = None) -> None:
+        if fps is not None and (not math.isfinite(fps) or fps <= 0):
+            raise SubtitleLoadError("--fps must be a positive, finite frame rate.")
+
         try:
-            self.subs = pysubs2.load(self.filename)
+            # Let pysubs2 consume an existing {1}{1} rate declaration first.
+            # Passing fps on the first read would turn it into a subtitle.
+            try:
+                self.subs = pysubs2.load(self.filename)
+            except pysubs2.exceptions.UnknownFPSError:
+                if fps is None:
+                    raise
+                self.subs = pysubs2.load(self.filename, fps=fps)
+
+            if fps is not None and self.subs.fps is None:
+                self.subs.fps = fps
+        except pysubs2.exceptions.UnknownFPSError as e:
+            raise SubtitleLoadError(
+                "MicroDVD input has no frame rate. Supply the video's rate with --fps."
+            ) from e
         except FileNotFoundError:
             logger.exception(f"File '{self.filename}' not found.")
             raise SubtitleLoadError(f"File '{self.filename}' not found.")
@@ -83,10 +101,21 @@ class SubtitleManager:
             if line.is_text:
                 line.text = self.preserve_inline_tags(line, from_code, to_code)
 
-    def save(self, output_file: str | None = None) -> None:
+    def validate_output(self, output_file: str | None = None) -> None:
         if self.subs is None:
-            logger.exception("There is no subtitle data to save.")
             raise SaveError("There is no subtitle data to save.")
+
+        # pysubs2 opens the destination for writing before the MicroDVD
+        # writer checks the rate. Fail before an existing file is truncated.
+        if Path(output_file or self.filename).suffix.lower() == ".sub":
+            fps = self.subs.fps
+            if fps is None or not math.isfinite(fps) or fps <= 0:
+                raise SaveError(
+                    "MicroDVD output requires a frame rate. Supply the video's rate with --fps."
+                )
+
+    def save(self, output_file: str | None = None) -> None:
+        self.validate_output(output_file)
 
         if output_file is None:
             path = Path(self.filename)
