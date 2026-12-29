@@ -134,6 +134,52 @@ class TestSubtitleManager:
 
         mock_save_method.assert_called_once_with(custom_output)
 
+    def test_missing_fps_preserves_existing_microdvd_output(self, tmp_path):
+        self.manager.subs = pysubs2.SSAFile.from_string(
+            "1\n00:00:01,000 --> 00:00:02,000\nHello\n", format_="srt"
+        )
+        output = tmp_path / "movie.SUB"
+        original = b"{1}{1}25\n{25}{50}Keep this\n"
+        output.write_bytes(original)
+
+        with pytest.raises(SaveError, match="--fps"):
+            self.manager.save(str(output))
+
+        assert output.read_bytes() == original
+
+    def test_convert_srt_to_microdvd_with_fps(self, tmp_path):
+        source = tmp_path / "movie.srt"
+        source.write_text("1\n00:00:01,000 --> 00:00:02,000\nHello\n", encoding="utf-8")
+        manager = SubtitleManager(str(source), self.mock_translator)
+        manager.load_file(fps=23.976)
+        output = tmp_path / "movie.sub"
+        manager.save(str(output))
+
+        assert output.read_text(encoding="utf-8").splitlines() == [
+            "{1}{1}23.976",
+            "{24}{48}Hello",
+        ]
+
+    @pytest.mark.parametrize("header", ["", "{1}{1}25\n"])
+    def test_read_microdvd_uses_declared_rate_first(self, tmp_path, header):
+        source = tmp_path / "movie.sub"
+        source.write_text(header + "{25}{50}Hello\n", encoding="utf-8")
+        manager = SubtitleManager(str(source), self.mock_translator)
+        if not header:
+            with pytest.raises(SubtitleLoadError, match="--fps"):
+                manager.load_file()
+
+        manager.load_file(fps=30 if header else 25)
+        assert len(manager.subs) == 1
+        assert manager.subs[0].start == 1000
+        assert manager.subs[0].end == 2000
+        assert manager.subs[0].text == "Hello"
+
+    @pytest.mark.parametrize("fps", [0, -1, float("nan"), float("inf")])
+    def test_invalid_fps(self, fps):
+        with pytest.raises(SubtitleLoadError, match="--fps"):
+            self.manager.load_file(fps=fps)
+
     def test_save_no_subtitle_data(self):
         self.manager.subs = None
 

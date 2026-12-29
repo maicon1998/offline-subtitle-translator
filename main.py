@@ -40,6 +40,12 @@ def parse_arguments():
         "-t", "--target", required=True, help="Target language code (e.g., en)."
     )
 
+    translate.add_argument(
+        "--fps",
+        type=float,
+        help="Video frame rate for MicroDVD (.sub) when the input has no declared rate.",
+    )
+
     return parser.parse_args()
 
 
@@ -88,13 +94,15 @@ def translation_manager(args, translator) -> int:
 
     try:
         manager = SubtitleManager(str(input_path), translator)
-        manager.load_file()
+        manager.load_file(fps=args.fps)
+        manager.validate_output(args.output)
         manager.translate(args.source, args.target)
         manager.save(args.output)
         logger.info("Translation completed successfully.")
         return 0
-    except (SubtitleLoadError, TranslationError, SaveError):
-        logger.exception("Translation failed.")
+    except (SubtitleLoadError, TranslationError, SaveError) as e:
+        # The console hides tracebacks, so include the corrective action here.
+        logger.error("Translation failed. %s", e)
         return 1
 
 
